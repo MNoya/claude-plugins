@@ -23,6 +23,6 @@ To attach a screenshot you took in this session or an image the user pasted, pas
 
 CARD: a card URL, short link, id, or the Trello connector's card id. PATH and FOLDER: absolute; download into a scratch folder, never over an existing file. MEMBER: username, member id, or `me`. ITEM, COMMENT and ATTACHMENT: ids from the Trello connector's card, comment and attachment lists.
 
-If it isn't signed in, run `trello-extras login --board BOARD` with a Bash timeout of 300000 ms, after telling the user a page will open in their browser asking for their team's app key, then Trello's Allow page. Never ask for the key in chat.
+If it isn't signed in, run `trello-extras login --board BOARD` with a Bash timeout of 300000 ms, after telling the user a page will open in their browser asking for their team's app key, unless `TRELLO_EXTRAS_APP_KEY` is set, then Trello's Allow page. Never ask for the key in chat.
 
 Allowed boards and upload folders are set by the user in `~/.config/trello-extras/config.json`. If a command is refused, tell the user why; don't work around it.

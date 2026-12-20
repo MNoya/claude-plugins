@@ -277,7 +277,13 @@ class TrelloExtrasTest(unittest.TestCase):
             CLAUDE_CONFIG_DIR=str(cls.claude_dir),
             TMPDIR=str(cls.system_temp),
         )
-        for k in ("TRELLO_EXTRAS_KEY", "TRELLO_EXTRAS_TOKEN", "TRELLO_EXTRAS_BOARDS", "TRELLO_EXTRAS_FILE_ROOTS"):
+        for k in (
+            "TRELLO_EXTRAS_KEY",
+            "TRELLO_EXTRAS_TOKEN",
+            "TRELLO_EXTRAS_APP_KEY",
+            "TRELLO_EXTRAS_BOARDS",
+            "TRELLO_EXTRAS_FILE_ROOTS",
+        ):
             cls.env.pop(k, None)
 
     @classmethod
@@ -787,20 +793,29 @@ class TrelloExtrasTest(unittest.TestCase):
         self.assertEqual([answer[0] for answer in (wrong_nonce, bad_key, no_origin)], [400, 400, 403])
         self.assertFalse(config.exists() and "app_key" in json.loads(config.read_text()))
 
-    def test_login_with_a_saved_key_goes_straight_to_trello(self):
-        env, creds, config = self.login_env("saved-key")
-        config.write_text(json.dumps({"app_key": KEY, "file_roots": ["/already/allowed"]}))
-        login = start_login(env, "--board", "Bo4rdAbc", "--upload-folder", str(self.root))
-        link = printed_link(login)
+    def test_login_with_a_known_key_goes_straight_to_trello(self):
+        cases = [
+            {"name": "saved", "config": {"app_key": KEY}, "env": {}, "saves_key": True},
+            {"name": "shared", "config": {}, "env": {"TRELLO_EXTRAS_APP_KEY": f" {KEY} "}, "saves_key": False},
+        ]
+        for case in cases:
+            with self.subTest(key=case["name"]):
+                env, creds, config = self.login_env(f"{case['name']}-key")
+                config.write_text(json.dumps({**case["config"], "file_roots": ["/already/allowed"]}))
+                login = start_login({**env, **case["env"]}, "--board", "Bo4rdAbc", "--upload-folder", str(self.root))
+                link = printed_link(login)
 
-        callback = location_return_url(link)
-        answered = post_answer(callback, {"nonce": page_nonce(callback), "token": TOKEN})
-        out, err = login.communicate(timeout=30)
+                callback = location_return_url(link)
+                answered = post_answer(callback, {"nonce": page_nonce(callback), "token": TOKEN})
+                out, err = login.communicate(timeout=30)
 
-        self.assertEqual((answered, login.returncode), (204, 0), err)
-        self.assertTrue(link.startswith("https://trello.com/1/authorize?"))
-        self.assertEqual(json.loads(creds.read_text())["token"], TOKEN)
-        self.assertEqual(json.loads(config.read_text())["file_roots"], ["/already/allowed", str(self.root.resolve())])
+                saved_config = json.loads(config.read_text())
+                self.assertEqual((answered, login.returncode), (204, 0), err)
+                self.assertTrue(link.startswith("https://trello.com/1/authorize?"))
+                self.assertIn(f"key={KEY}", link)
+                self.assertEqual(json.loads(creds.read_text()), {"key": KEY, "token": TOKEN})
+                self.assertEqual(saved_config["file_roots"], ["/already/allowed", str(self.root.resolve())])
+                self.assertEqual("app_key" in saved_config, case["saves_key"])
 
     def test_login_callback_refuses_forged_answers(self):
         env, creds, config = self.login_env("forged")
@@ -826,11 +841,13 @@ class TrelloExtrasTest(unittest.TestCase):
             {"args": ["--timeout", "1"], "answer": None, "expected": "No answer from Trello"},
             {"args": [], "answer": {"error": "access denied"}, "expected": "access denied"},
             {"args": ["--upload-folder", "/no/such/folder"], "answer": None, "expected": "No such folder"},
+            {"args": [], "answer": None, "expected": "isn't a Trello app key", "shared_key": "not-a-key"},
         ]
         for case in cases:
-            with self.subTest(args=case["args"]):
+            with self.subTest(args=case["args"], shared_key=case.get("shared_key")):
                 config.write_text(json.dumps({"app_key": KEY}))
-                login = start_login(env, "--board", "Bo4rdAbc", *case["args"])
+                shared_key = {"TRELLO_EXTRAS_APP_KEY": case["shared_key"]} if "shared_key" in case else {}
+                login = start_login({**env, **shared_key}, "--board", "Bo4rdAbc", *case["args"])
                 if case["answer"] is not None:
                     callback = location_return_url(printed_link(login))
                     post_answer(callback, {"nonce": page_nonce(callback), **case["answer"]})
@@ -840,6 +857,16 @@ class TrelloExtrasTest(unittest.TestCase):
                 self.assertNotEqual(login.returncode, 0, out)
                 self.assertIn(case["expected"], err)
                 self.assertFalse(creds.exists())
+
+    def test_login_server_starts_without_looking_up_the_host_name(self):
+        flow = LoginFlow(KEY, "never", 5)
+
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("reverse DNS lookup")):
+            server = flow._start_callback_server()
+        server.shutdown()
+        server.server_close()
+
+        self.assertIn(server.server_port, LoginFlow.callback_ports)
 
     def test_login_by_paste_asks_for_a_missing_key_first(self):
         flow = LoginFlow(None, "never", 5)

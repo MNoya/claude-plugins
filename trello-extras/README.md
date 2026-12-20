@@ -30,7 +30,7 @@ Start a new Claude Code session so `trello-extras` is on the Bash tool's PATH, t
 trello-extras login --board <board URL>
 ```
 
-A page opens in your browser. The first time, it asks for your team's app key in a password field and saves it on this computer, so the key never passes through the terminal, the shell history or Claude's transcript; `--new-app-key` asks again. Then Trello's Allow page opens, and one click finishes the sign-in. Repeat `--board` for more boards. On a machine without a browser, `--paste` asks for the key and token at hidden prompts instead.
+A page opens in your browser. The first time, unless `TRELLO_EXTRAS_APP_KEY` already gives it, it asks for your team's app key in a password field and saves it on this computer, so the key never passes through the terminal, the shell history or Claude's transcript; `--new-app-key` asks again. Then Trello's Allow page opens, and one click finishes the sign-in. Repeat `--board` for more boards. On a machine without a browser, `--paste` asks for the key and token at hidden prompts instead.
 
 Check everything with:
 
@@ -44,10 +44,15 @@ Claude Code asks before it first runs the skill or the command; answer "don't as
 
 ### The team's app key
 
-A Trello app key names the app on the Allow page and is shared by everyone who signs in through it. It isn't a secret, but its rate limit is shared, so keep it to your team's docs rather than this repository. To make one:
+A Trello app key names the app on the Allow page and is shared by everyone who signs in through it. Trello treats it as public, since it shows in the Allow page's address, but Atlassian's developer terms forbid putting it in open-source projects, so keep it in your team's private repository or docs, never in a public one. To make one:
 
 1. Create a Power-Up at https://trello.com/power-ups/admin, then open API key and generate a key.
 2. Under Allowed origins, add `http://127.0.0.1:53682`, `http://127.0.0.1:53683` and `http://127.0.0.1:53684`, the ports `login` listens on. Without them Trello refuses the callback and only `login --paste` works.
+3. So nobody on the team has to paste it, set it in your private project's `.claude/settings.json`, which Claude Code passes to every session there:
+
+```json
+{ "env": { "TRELLO_EXTRAS_APP_KEY": "<the app key>" } }
+```
 
 ## Configuration
 
@@ -86,7 +91,7 @@ These settings come only from this file; no environment variable overrides them.
 
 | Command | What happens in Trello |
 |---|---|
-| `login [--board BOARD]... [--upload-folder PATH]... [--new-app-key] [--paste]` | Signs in and allows boards and upload folders; asks for the app key the first time |
+| `login [--board BOARD]... [--upload-folder PATH]... [--new-app-key] [--paste]` | Signs in and allows boards and upload folders; asks for the app key the first time unless `TRELLO_EXTRAS_APP_KEY` gives it |
 | `logout` | Revokes the token at Trello and deletes it here |
 | `doctor` | Checks the install; exits 1 when something needs fixing |
 | `whoami` | Shows who it's signed in as |

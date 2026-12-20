@@ -1,8 +1,10 @@
 import getpass
 import html
 import json
+import os
 import re
 import secrets
+import socketserver
 import sys
 import threading
 import urllib.parse
@@ -98,7 +100,7 @@ class LoginFlow:
         handler = type("CallbackHandler", (_CallbackHandler,), {"flow": self})
         for port in self.callback_ports:
             try:
-                server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+                server = _LoopbackServer(("127.0.0.1", port), handler)
             except OSError:
                 continue
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -117,7 +119,7 @@ def login(
     timeout_seconds: int,
 ) -> dict:
     folders = [_existing_folder(folder) for folder in upload_folders]
-    flow = LoginFlow(None if new_app_key else settings.saved_app_key(), expiration, timeout_seconds)
+    flow = LoginFlow(None if new_app_key else _known_app_key(), expiration, timeout_seconds)
     token = flow.token_from_paste() if paste else flow.token_from_browser(open_browser)
     trello = Trello(flow.key, token)
     me = trello.me()
@@ -146,6 +148,13 @@ def logout() -> dict:
         revoked = False
     forgotten = settings.forget_credentials()
     return {"token_revoked": revoked, "credentials_removed": forgotten}
+
+
+def _known_app_key() -> str | None:
+    shared_key = os.environ.get("TRELLO_EXTRAS_APP_KEY", "").strip()
+    if shared_key and not APP_KEY_PATTERN.match(shared_key):
+        raise ToolError("TRELLO_EXTRAS_APP_KEY isn't a Trello app key: 32 hexadecimal characters")
+    return shared_key or settings.saved_app_key()
 
 
 def _save_app_key(key: str) -> str:
@@ -182,6 +191,12 @@ def _config_with_defaults(boards: list[str], upload_folders: list[str]) -> dict:
     if not existing:
         raise ToolError("Signed in, but no board is allowed yet. Run: trello-extras login --board BOARD")
     return config
+
+
+class _LoopbackServer(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class _CallbackHandler(BaseHTTPRequestHandler):

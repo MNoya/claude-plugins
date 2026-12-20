@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 
 from trello_extras import settings
-from trello_extras.errors import ToolError
+from trello_extras.errors import ToolError, TrelloRefusal
 
 ID_PATTERN = re.compile(r"^[A-Za-z0-9]{6,32}$")
 USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{3,100}$")
@@ -14,6 +14,7 @@ USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{3,100}$")
 
 class Trello:
     answer_wait_seconds = 60
+    refusal_codes = (401, 403, 404)
     max_retry_wait_seconds = 30
     shortest_redacted_value = 8
 
@@ -74,7 +75,7 @@ class Trello:
                 said = self._redact(f"Trello said {error.code}: {text.strip() or error.reason}")
                 if error.code == 401:
                     said += ". The sign-in may be revoked or expired: run trello-extras login"
-                raise ToolError(said) from None
+                raise TrelloRefusal(said, error.code) from None
             except urllib.error.URLError as error:
                 raise ToolError(f"Could not reach Trello: {error.reason}") from None
             except TimeoutError:
@@ -84,25 +85,28 @@ class Trello:
         raise ToolError("Trello kept rate-limiting the request")
 
     def card(self, card: str) -> dict:
-        found = self.request(
-            "GET",
-            f"/cards/{parse_id(card, 'card')}",
-            params={"fields": "id,name,idBoard,idList,idMembers,pos,shortUrl,closed"},
+        card_id = parse_id(card, "card")
+        found = self._read_or_explain(
+            f"/cards/{card_id}", "id,name,idBoard,idList,idMembers,pos,shortUrl,closed", f"card {card_id}"
         )
         self.check_board(found["idBoard"])
         return found
 
     def board(self, board: str) -> dict:
-        found = self.request("GET", f"/boards/{parse_id(board, 'board')}", params={"fields": "id,name,url"})
+        found = self.find_board(board)
         self.check_board(found["id"])
         return found
+
+    def find_board(self, board: str) -> dict:
+        board_id = parse_id(board, "board")
+        return self._read_or_explain(f"/boards/{board_id}", "id,name,url", f"board {board_id}")
 
     def check_board(self, board_id: str) -> None:
         self._load_allowed_boards()
         if not self._allows_every_board and board_id not in self._board_ids:
             raise ToolError(
-                "That card is on a board trello-extras is not allowed to change. The user decides "
-                f'which boards are allowed, under "boards" in {settings.config_path()}'
+                "trello-extras is not allowed to change that board. The user decides which boards are "
+                f'allowed, under "boards" in {settings.config_path()}'
             )
 
     def member_id(self, member: str) -> str:
@@ -129,9 +133,26 @@ class Trello:
             if entry == "*":
                 self._allows_every_board = True
                 continue
-            found = self.request("GET", f"/boards/{parse_id(entry, 'board')}", params={"fields": "id"})
+            try:
+                found = self.request("GET", f"/boards/{parse_id(entry, 'board')}", params={"fields": "id"})
+            except TrelloRefusal as refusal:
+                if refusal.code not in self.refusal_codes:
+                    raise
+                continue
             board_ids.add(found["id"])
         self._board_ids = board_ids
+
+    def _read_or_explain(self, path: str, fields: str, what: str) -> dict:
+        try:
+            return self.request("GET", path, params={"fields": fields})
+        except TrelloRefusal as refusal:
+            if refusal.code not in self.refusal_codes:
+                raise
+        username = self.me()["username"]
+        raise ToolError(
+            f"Trello won't show {what} to {username}. Check that it exists and that {username} is a member of "
+            "its board, or sign in as another account: trello-extras logout, then trello-extras login"
+        )
 
     def _retry_wait(self, retry_after: str | None, attempt: int) -> float:
         wait = float(retry_after) if retry_after and retry_after.isdigit() else 2**attempt

@@ -126,9 +126,16 @@ def login(
     credentials = settings.save_credentials(flow.key, token)
     config = _config_with_defaults(boards, folders)
     allowed = []
+    unreachable = []
     for board in config["boards"]:
-        allowed.append(board if board == "*" else trello.board(board)["name"])
-    return {
+        if board == "*":
+            allowed.append(board)
+            continue
+        try:
+            allowed.append(trello.find_board(board)["name"])
+        except ToolError as error:
+            unreachable.append(f"{board}: {error}")
+    signed_in = {
         "signed_in_as": me["username"],
         "full_name": me["full_name"],
         "credentials": str(credentials),
@@ -136,6 +143,9 @@ def login(
         "boards": allowed,
         "file_roots": config["file_roots"],
     }
+    if unreachable:
+        signed_in["unreachable_boards"] = unreachable
+    return signed_in
 
 
 def logout() -> dict:

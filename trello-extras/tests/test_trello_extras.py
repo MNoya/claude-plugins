@@ -197,6 +197,8 @@ class FakeTrello(BaseHTTPRequestHandler):
             return self._reply(200, {"id": CARD, **json.loads(body)})
         if (method, path) == ("GET", f"/cards/{CARD}/attachments/{UPLOAD}/download/photo.png"):
             return self._reply_bytes(PHOTO_BYTES)
+        if path in ("/boards/Priv4te1", "/cards/Hidd3n01"):
+            return self._reply(401, {"message": "unauthorized permission requested"})
         if (method, path) in routes:
             return self._reply(200, routes[(method, path)])
         return self._reply(404, {"message": f"no route {method} {path}"})
@@ -683,6 +685,28 @@ class TrelloExtrasTest(unittest.TestCase):
         self.assertIn("only takes test credentials", e)
         self.assertEqual(FakeTrello.calls, [])
 
+    def test_a_refused_board_or_card_names_the_account(self):
+        cases = [
+            {"args": ("card", "Hidd3n01"), "what": "card Hidd3n01"},
+            {
+                "args": ("card-moves", "Priv4te1", "--since", "2026-12-01", "--before", "2026-12-02"),
+                "what": "board Priv4te1",
+            },
+        ]
+        for case in cases:
+            with self.subTest(what=case["what"]):
+                error = self.err(*case["args"])
+
+                self.assertIn(f"Trello won't show {case['what']} to tester", error)
+                self.assertIn("trello-extras logout, then trello-extras login", error)
+
+    def test_a_board_you_cant_open_doesnt_block_the_others(self):
+        config = self.write_config("one-refused.json", boards=["Priv4te1", "Bo4rdAbc"], file_roots=[str(self.root)])
+
+        card = self.ok("card", CARD, env=dict(self.env, TRELLO_EXTRAS_CONFIG=str(config)))
+
+        self.assertEqual(card["card"], "Sample card")
+
     def test_trello_errors_are_shown_without_token(self):
         bad = self.tmpdir / "bad.json"
         bad.write_text(json.dumps({"key": KEY, "token": "wrong"}))
@@ -816,6 +840,21 @@ class TrelloExtrasTest(unittest.TestCase):
                 self.assertEqual(json.loads(creds.read_text()), {"key": KEY, "token": TOKEN})
                 self.assertEqual(saved_config["file_roots"], ["/already/allowed", str(self.root.resolve())])
                 self.assertEqual("app_key" in saved_config, case["saves_key"])
+
+    def test_login_reports_a_board_it_cant_open(self):
+        env, creds, config = self.login_env("refused-board")
+        config.write_text(json.dumps({"app_key": KEY}))
+        login = start_login(env, "--board", "Bo4rdAbc", "--board", "Priv4te1")
+        callback = location_return_url(printed_link(login))
+
+        post_answer(callback, {"nonce": page_nonce(callback), "token": TOKEN})
+        out, err = login.communicate(timeout=30)
+
+        result = json.loads(out)
+        self.assertEqual(login.returncode, 0, err)
+        self.assertEqual(result["boards"], ["Sample Board"])
+        self.assertIn("Priv4te1: Trello won't show board Priv4te1 to tester", result["unreachable_boards"][0])
+        self.assertTrue(creds.exists())
 
     def test_login_callback_refuses_forged_answers(self):
         env, creds, config = self.login_env("forged")
@@ -964,6 +1003,17 @@ class TrelloExtrasTest(unittest.TestCase):
                 self.assertEqual((report["ok"], code == 0), (case["ok"], case["ok"]))
                 self.assertEqual(checks["official connector"], case["connector"])
                 self.assertTrue(checks["sign-in"] and checks["boards"] and checks["upload folders"])
+
+    def test_doctor_checks_every_board(self):
+        config = self.write_config("doctor-refused.json", boards=["Priv4te1", "Bo4rdAbc"], file_roots=[str(self.root)])
+        env = dict(self.env, TRELLO_EXTRAS_CONFIG=str(config), PATH="")
+
+        code, out, _ = self.cli("doctor", env=env)
+
+        boards = {check["check"]: check for check in json.loads(out)["checks"]}["boards"]
+        self.assertEqual((code, boards["ok"]), (1, False))
+        self.assertIn("Priv4te1: Trello won't show board Priv4te1 to tester", boards["detail"])
+        self.assertIn("Reachable: Sample Board", boards["detail"])
 
     def test_doctor_without_upload_folders_still_takes_claude_images(self):
         no_folders = self.write_config("no-folders.json", boards=["Bo4rdAbc"])

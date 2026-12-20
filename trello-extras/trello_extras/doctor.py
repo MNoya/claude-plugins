@@ -55,16 +55,19 @@ def _boards_check(trello: Trello) -> dict:
     except ToolError as error:
         return _check("boards", False, str(error), "Run: trello-extras login --board BOARD")
     names = []
+    problems = []
     for entry in entries:
         if entry == "*":
             names.append("every board")
             continue
         try:
-            names.append(trello.board(entry)["name"])
+            names.append(trello.find_board(entry)["name"])
         except ToolError as error:
-            return _check(
-                "boards", False, f"{entry}: {error}", f'Fix or remove it under "boards" in {settings.config_path()}'
-            )
+            problems.append(f"{entry}: {error}")
+    if problems:
+        reachable = f" Reachable: {', '.join(names)}." if names else ""
+        fix = f'Sign in as an account that is a member, or remove the board under "boards" in {settings.config_path()}'
+        return _check("boards", False, " ".join(problems) + reachable, fix)
     return _check("boards", True, "Allowed: " + ", ".join(names))
 
 

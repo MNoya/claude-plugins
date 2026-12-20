@@ -11,23 +11,41 @@ const CARD = {
 
 const CARD_ARI = 'ari:cloud:trello::card/workspace/000000000000000000000000/111111111111111111111111'
 
-const answerEngine = (
-  on: On,
-  opened: string[][],
-  toolResult: unknown = { content: [{ type: 'text', text: '{"shortLink":"AbCd1234"}' }] },
-  card: object = CARD,
-  unconnectedReads = 0,
-) => {
+type EngineAnswers = {
+  opened?: string[][]
+  toolResult?: unknown
+  card?: object
+  unconnectedReads?: number
+  trelloServer?: string
+  readsFrom?: string[]
+}
+
+const answerEngine = (on: On, answers: EngineAnswers = {}) => {
+  const {
+    opened = [],
+    toolResult = { content: [{ type: 'text', text: '{"shortLink":"AbCd1234"}' }] },
+    card = CARD,
+    unconnectedReads = 0,
+    trelloServer = 'trello-official',
+    readsFrom = [],
+  } = answers
   const clock = mock.clock(on, { now: 0 })
   const answer = 'shortUrl' in card ? card : { cards: { totalCount: 1, nodes: [card] } }
   let reads = 0
-  on('mcp.call', () => {
+  on('mcp.call', (_$, e) => {
+    readsFrom.push(e.server)
     reads += 1
     if (reads <= unconnectedReads) {
-      throw new Error('no connected MCP tool "trelloReadCard" on a server named "trello-official"')
+      throw new Error(`no connected MCP tool "trelloReadCard" on a server named "${e.server}"`)
     }
     return { value: { content: [{ type: 'text', text: JSON.stringify(answer) }], isError: false } }
   })
+  on('tool.list', () => ({
+    value: [
+      { name: 'Bash', description: 'Runs a command', mcp: false },
+      { name: `mcp__${trelloServer}__trelloReadCard`, description: 'Reads a card', mcp: true },
+    ],
+  }))
   on('tool.call', () => ({ result: toolResult }))
   on('process.run', (_$, e) => {
     opened.push([...e.argv])
@@ -54,7 +72,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   for (const opener of openers) {
     test(`opens the card a Trello tool touched on ${opener.platform} ${surface}`, async ($, on) => {
       const opened: string[][] = []
-      const clock = answerEngine(on, opened)
+      const clock = answerEngine(on, { opened })
       on('session.info', () => ({ value: { transcriptPath: '/sessions/test.jsonl', platform: opener.platform } }))
       await $.tool.call({ tool: 'mcp__trello-official__trelloWriteCard', action: 'move', cardId: CARD_ARI, listId: 'to-deploy' })
       const footer = await footerOn($, surface, clock)
@@ -68,7 +86,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   }
 
   test(`picks up the card a trello-extras command touched on ${surface}`, async ($, on) => {
-    const clock = answerEngine(on, [], '{"card": "Sample card", "card_url": "https://trello.com/c/AbCd1234"}')
+    const clock = answerEngine(on, { toolResult: '{"card": "Sample card", "card_url": "https://trello.com/c/AbCd1234"}' })
 
     await $.tool.call({ tool: 'Bash', command: 'trello-extras add-member AbCd1234 tester' })
     const footer = await footerOn($, surface, clock)
@@ -77,7 +95,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 
   test(`ignores an archived card on ${surface}`, async ($, on) => {
-    const clock = answerEngine(on, [])
+    const clock = answerEngine(on)
 
     await $.tool.call({ tool: 'mcp__trello-official__trelloWriteCard', action: 'archive', cardId: CARD_ARI })
     const footer = await footerOn($, surface, clock)
@@ -86,7 +104,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 
   test(`picks up the card a commit names on ${surface}`, async ($, on) => {
-    const clock = answerEngine(on, [])
+    const clock = answerEngine(on)
 
     await $.tool.call({ tool: 'Bash', command: 'git commit -m "Fix" -m "https://trello.com/c/AbCd1234"' })
     const footer = await footerOn($, surface, clock)
@@ -113,7 +131,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   ]
   for (const reopened of reopenedSessions) {
     test(`a reopened session with ${reopened.name} in its transcript on ${surface}`, async ($, on) => {
-      const clock = answerEngine(on, [])
+      const clock = answerEngine(on)
       answerSessionStart(on, reopened.toolUses)
 
       await $.session.start({ cwd: '/', surface, isInteractive: true })
@@ -125,7 +143,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   }
 
   test(`a reopened session waits for the Trello connector on ${surface}`, async ($, on) => {
-    const clock = answerEngine(on, [], undefined, CARD, 3)
+    const clock = answerEngine(on, { unconnectedReads: 3 })
     answerSessionStart(on, [{ tool: 'mcp__trello-official__trelloReadCard', input: { cardIdOrUrl: CARD_SHORT_URL } }])
 
     await $.session.start({ cwd: '/', surface, isInteractive: true })
@@ -136,7 +154,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 
   test(`reads the flat card shape too on ${surface}`, async ($, on) => {
-    const clock = answerEngine(on, [], undefined, { name: CARD.name, shortUrl: CARD_SHORT_URL })
+    const clock = answerEngine(on, { card: { name: CARD.name, shortUrl: CARD_SHORT_URL } })
 
     await $.tool.call({ tool: 'mcp__trello-official__trelloWriteCard', action: 'move', cardId: CARD_ARI, listId: 'x' })
     const footer = await footerOn($, surface, clock)
@@ -155,7 +173,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
   test(`takes the card from the call's own result on ${surface}`, async ($, on) => {
     const ownResult = { content: [{ type: 'text', text: JSON.stringify({ cards: { nodes: [CARD] } }) }] }
-    const clock = answerEngine(on, [], ownResult, CARD, 99)
+    const clock = answerEngine(on, { toolResult: ownResult, unconnectedReads: 99 })
 
     await $.tool.call({ tool: 'mcp__trello-official__trelloReadCard', action: 'get', cardIdOrUrl: CARD_SHORT_URL })
     const footer = await footerOn($, surface, clock)
@@ -163,8 +181,60 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(await footer.find({ text: new RegExp(CARD.name) })).toBeDefined()
   })
 
+  const trelloServers = [
+    { setup: 'the trello-official server', server: 'trello-official' },
+    { setup: "the desktop app's claude.ai connector", server: '5d8f94a4-174b-41c5-8d79-e8b7a14ea226' },
+    { setup: "the CLI's claude.ai connector", server: 'claude_ai_Trello' },
+  ]
+  for (const connector of trelloServers) {
+    test(`reads the card back from ${connector.setup} that touched it on ${surface}`, async ($, on) => {
+      const readsFrom: string[] = []
+      const clock = answerEngine(on, { trelloServer: 'not-the-one-that-touched-it', readsFrom })
+
+      await $.tool.call({ tool: `mcp__${connector.server}__trelloWriteCard`, action: 'move', cardId: CARD_ARI, listId: 'x' })
+      const footer = await footerOn($, surface, clock)
+
+      expect(await footer.find({ text: new RegExp(CARD.name) })).toBeDefined()
+      expect(readsFrom).toEqual([connector.server])
+    })
+
+    test(`finds ${connector.setup} for a card a commit names on ${surface}`, async ($, on) => {
+      const readsFrom: string[] = []
+      const clock = answerEngine(on, { trelloServer: connector.server, readsFrom })
+
+      await $.tool.call({ tool: 'Bash', command: 'git commit -m "Fix" -m "https://trello.com/c/AbCd1234"' })
+      const footer = await footerOn($, surface, clock)
+
+      expect(await footer.find({ text: new RegExp(CARD.name) })).toBeDefined()
+      expect(readsFrom).toEqual([connector.server])
+    })
+  }
+
+  test(`a reopened session reads its card from the Trello connector it has now on ${surface}`, async ($, on) => {
+    const readsFrom: string[] = []
+    const clock = answerEngine(on, { trelloServer: 'claude_ai_Trello', readsFrom })
+    answerSessionStart(on, [{ tool: 'mcp__trello-official__trelloWriteCard', input: { action: 'move', cardId: CARD_ARI } }])
+
+    await $.session.start({ cwd: '/', surface, isInteractive: true })
+    const footer = await footerOn($, surface, clock)
+
+    expect(await footer.find({ text: new RegExp(CARD.name) })).toBeDefined()
+    expect(readsFrom).toEqual(['claude_ai_Trello'])
+  })
+
+  test(`ignores a tool that isn't Trello's on ${surface}`, async ($, on) => {
+    const readsFrom: string[] = []
+    const clock = answerEngine(on, { readsFrom })
+
+    await $.tool.call({ tool: 'mcp__linear__update_issue', cardId: CARD_ARI })
+    const footer = await footerOn($, surface, clock)
+
+    expect(await footer.find({ key: 'open' })).toBe(undefined)
+    expect(readsFrom).toEqual([])
+  })
+
   test(`shows nothing without a card on ${surface}`, async ($, on) => {
-    const clock = answerEngine(on, [])
+    const clock = answerEngine(on)
 
     await $.tool.call({ tool: 'Bash', command: 'ls' })
     const footer = await footerOn($, surface, clock)

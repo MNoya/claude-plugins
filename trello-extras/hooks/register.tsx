@@ -28,7 +28,7 @@ export const register: Register = on => {
       return { text: 'Usage: /card <Trello card URL>, or /card clear' }
     }
 
-    const found = await fetchCard($, shortLink)
+    const found = await fetchCard($, { card: shortLink })
     if (found === null) {
       return { text: `Couldn't load Trello card ${shortLink}.` }
     }
@@ -94,7 +94,7 @@ const openCommand = (platform: string | undefined, url: string): string[] => {
   return ['xdg-open', url]
 }
 
-const showTouchedCard = async ($: EngineInterface, touched: string, result: unknown) => {
+const showTouchedCard = async ($: EngineInterface, touched: Touch, result: unknown) => {
   const found = cardInResult(result) ?? (await fetchCard($, touched))
   if (found !== null) {
     await update($, card, () => found)
@@ -121,13 +121,13 @@ const restoreCardFromTranscript = async ($: EngineInterface) => {
 
   const lastTouched = lastCardTouchedIn(messages)
   if (lastTouched !== undefined) {
-    await restoreCard($, lastTouched, 0)
+    await restoreCard($, { card: lastTouched.card }, 0)
   }
 }
 
 const RESTORE_RETRY_DELAYS = [1_000, 2_000, 4_000, 8_000, 15_000]
 
-const restoreCard = async ($: EngineInterface, touched: string, attempt: number) => {
+const restoreCard = async ($: EngineInterface, touched: Touch, attempt: number) => {
   if ((await read($, card)) !== null) {
     return
   }
@@ -144,7 +144,7 @@ const restoreCard = async ($: EngineInterface, touched: string, attempt: number)
   }
 }
 
-const lastCardTouchedIn = (messages: SessionMessage[]): string | undefined => {
+const lastCardTouchedIn = (messages: SessionMessage[]): Touch | undefined => {
   for (const message of [...messages].reverse()) {
     for (const use of [...message.toolUses].reverse()) {
       if (use.isError === true) {
@@ -160,31 +160,55 @@ const lastCardTouchedIn = (messages: SessionMessage[]): string | undefined => {
   return undefined
 }
 
-const cardTouchedBy = (tool: string, input: Record<string, unknown>, result: unknown): string | undefined => {
+type Touch = { card: string; server?: string }
+
+const cardTouchedBy = (tool: string, input: Record<string, unknown>, result: unknown): Touch | undefined => {
   if (tool === 'Bash') {
-    const command = String(input.command ?? '')
-    if (/^\s*trello-extras\s/.test(command)) {
-      return shortLinkIn(textOf(result))
-    }
-    return /\bgit\b.*\bcommit\b/s.test(command) ? shortLinkIn(command) : undefined
+    const named = cardNamedByCommand(String(input.command ?? ''), result)
+    return named === undefined ? undefined : { card: named }
   }
 
-  if (!tool.startsWith('mcp__trello-official__') || input.action === 'archive') {
+  const trelloTool = trelloToolNamed(tool)
+  if (trelloTool === undefined || input.action === 'archive') {
     return undefined
   }
 
-  if (tool === 'mcp__trello-official__trelloWriteCard' && input.action === 'create') {
-    return shortLinkIn(textOf(result))
+  if (trelloTool.name === 'trelloWriteCard' && input.action === 'create') {
+    const created = shortLinkIn(textOf(result))
+    return created === undefined ? undefined : { card: created, server: trelloTool.server }
   }
 
   const cardId = input.cardId ?? input.cardIdOrUrl
-  return typeof cardId === 'string' && cardId !== '' ? cardId : undefined
+  return typeof cardId === 'string' && cardId !== '' ? { card: cardId, server: trelloTool.server } : undefined
 }
 
-const fetchCard = async ($: EngineInterface, card: string): Promise<Card | null> => {
-  const cardIdOrUrl = /^[A-Za-z0-9]{8}$/.test(card) ? `https://trello.com/c/${card}` : card
+const cardNamedByCommand = (command: string, result: unknown): string | undefined => {
+  if (/^\s*trello-extras\s/.test(command)) {
+    return shortLinkIn(textOf(result))
+  }
+  return /\bgit\b.*\bcommit\b/s.test(command) ? shortLinkIn(command) : undefined
+}
+
+const trelloToolNamed = (tool: string): { server: string; name: string } | undefined => {
+  const { server, name } = /^mcp__(?<server>.+)__(?<name>trello[A-Z]\w*)$/.exec(tool)?.groups ?? {}
+  return server === undefined || name === undefined ? undefined : { server, name }
+}
+
+const trelloServerOf = async ($: EngineInterface): Promise<string> => {
+  for (const tool of await $.tool.list()) {
+    const trelloTool = trelloToolNamed(tool.name)
+    if (trelloTool?.name === 'trelloReadCard') {
+      return trelloTool.server
+    }
+  }
+  return 'trello-official'
+}
+
+const fetchCard = async ($: EngineInterface, touched: Touch): Promise<Card | null> => {
+  const cardIdOrUrl = /^[A-Za-z0-9]{8}$/.test(touched.card) ? `https://trello.com/c/${touched.card}` : touched.card
   try {
-    const answer = await $.mcp.call('trello-official', 'trelloReadCard', { action: 'get', cardIdOrUrl })
+    const server = touched.server ?? (await trelloServerOf($))
+    const answer = await $.mcp.call(server, 'trelloReadCard', { action: 'get', cardIdOrUrl })
     if (answer.isError) {
       $.ui.log(`trello-extras: trelloReadCard refused ${cardIdOrUrl}: ${textOf(answer).slice(0, 300)}`, { to: 'debug' })
       return null

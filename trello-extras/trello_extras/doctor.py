@@ -6,7 +6,7 @@ from trello_extras import settings
 from trello_extras.errors import ToolError
 from trello_extras.trello import Trello
 
-OFFICIAL_SERVER = "trello-official"
+TRELLO_CONNECTORS = ["trello-official", "claude.ai Trello"]
 
 
 def doctor() -> dict:
@@ -90,26 +90,32 @@ def _file_roots_check() -> dict:
 
 
 def _official_connector_check() -> dict:
-    add = f"claude mcp add --transport http --scope user {OFFICIAL_SERVER} https://mcp.trello.com/v1"
     claude = shutil.which("claude")
     if not claude:
         return _check("official connector", None, "Couldn't check: the claude command isn't on PATH")
-    try:
-        answer = subprocess.run([claude, "mcp", "get", OFFICIAL_SERVER], capture_output=True, text=True, timeout=60)
-    except subprocess.TimeoutExpired:
-        return _check("official connector", None, "Couldn't check: claude mcp get took over 60 seconds")
-    if answer.returncode != 0:
+    found = []
+    for name in TRELLO_CONNECTORS:
+        try:
+            answer = subprocess.run([claude, "mcp", "get", name], capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            return _check("official connector", None, f"Couldn't check: claude mcp get {name} took over 60 seconds")
+        if answer.returncode != 0:
+            continue
+        if "Connected" in answer.stdout:
+            return _check("official connector", True, f"{name} is connected")
+        found.append(name)
+    if found:
         return _check(
             "official connector",
             False,
-            f"No MCP server named {OFFICIAL_SERVER}",
-            f"Run: {add}, then sign in through /mcp",
+            f"{' and '.join(found)} isn't connected",
+            "Sign in to it through /mcp in Claude Code, or connect Trello under Connectors in claude.ai's settings",
         )
-    if "Connected" not in answer.stdout:
-        return _check(
-            "official connector",
-            False,
-            f"{OFFICIAL_SERVER} isn't connected",
-            "Sign in to it through /mcp in Claude Code",
-        )
-    return _check("official connector", True, f"{OFFICIAL_SERVER} is connected")
+    return _check(
+        "official connector",
+        None,
+        "Couldn't check: the claude command lists neither trello-official nor a claude.ai Trello connector, "
+        "and it doesn't always see the Claude desktop app's connectors",
+        "If Trello's tools aren't in your sessions, connect Trello under Connectors in claude.ai's settings, or run: "
+        "claude mcp add --transport http --scope user trello-official https://mcp.trello.com/v1",
+    )

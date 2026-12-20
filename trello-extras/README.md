@@ -18,11 +18,14 @@ claude plugin marketplace add MNoya/claude-plugins
 claude plugin install trello-extras@mnoya --scope user
 ```
 
-It works next to Atlassian's official Trello connector. Add it if you haven't, then sign in to it through `/mcp`:
+It works next to Atlassian's official Trello connector. Add it one of two ways, not both, or every session gets two sets of Trello tools:
 
-```bash
-claude mcp add --transport http --scope user trello-official https://mcp.trello.com/v1
-```
+- **The claude.ai connector**, recommended: connect Trello under Connectors in claude.ai's settings. It works everywhere you use Claude, chat on your phone included.
+- **A Claude Code server**, for Claude Code only: add it, then sign in to it through `/mcp`:
+
+  ```bash
+  claude mcp add --transport http --scope user trello-official https://mcp.trello.com/v1
+  ```
 
 Start a new Claude Code session so `trello-extras` is on the Bash tool's PATH, then ask Claude to sign you in. It runs:
 
@@ -38,7 +41,7 @@ Check everything with:
 trello-extras doctor
 ```
 
-It checks the Python version, the sign-in, every allowed board, the upload folders and that the official connector is connected as `trello-official`, and says what to fix for each.
+It checks the Python version, the sign-in, every allowed board, the upload folders and that the official connector is connected, as `trello-official` or the claude.ai Trello connector, and says what to fix for each. The `claude` command doesn't always see the Claude desktop app's connectors, so when it finds neither, the connector check says it couldn't check instead of failing.
 
 Claude Code asks before it first runs the skill or the command; answer "don't ask again" once. Auto mode decides without asking.
 

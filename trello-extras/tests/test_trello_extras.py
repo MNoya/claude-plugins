@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -986,10 +987,14 @@ class TrelloExtrasTest(unittest.TestCase):
         self.assertEqual([c["path"] for c in FakeTrello.calls if c["method"] == "DELETE"], [f"/tokens/{TOKEN}"])
 
     def test_doctor(self):
+        connected, signed_out = "\u2714 Connected", "! Needs authentication"
         cases = [
-            {"claude": (0, "  Status: \u2714 Connected\n"), "ok": True, "connector": True},
-            {"claude": (0, "  Status: \u2718 Needs authentication\n"), "ok": False, "connector": False},
-            {"claude": (1, "No MCP server named"), "ok": False, "connector": False},
+            {"claude": {"trello-official": connected}, "ok": True, "connector": True},
+            {"claude": {"claude.ai Trello": connected}, "ok": True, "connector": True},
+            {"claude": {"trello-official": signed_out, "claude.ai Trello": connected}, "ok": True, "connector": True},
+            {"claude": {"trello-official": signed_out}, "ok": False, "connector": False},
+            {"claude": {"claude.ai Trello": signed_out}, "ok": False, "connector": False},
+            {"claude": {"claude.ai Slack": connected}, "ok": True, "connector": None},
             {"claude": None, "ok": True, "connector": None},
         ]
         for case in cases:
@@ -1193,12 +1198,15 @@ class NoRedirects(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def fake_claude(folder, answer):
+def fake_claude(folder, servers):
     folder.mkdir(exist_ok=True)
-    if answer is not None:
-        exit_code, output = answer
+    if servers is not None:
+        cases = "".join(
+            f"  {shlex.quote(name)}) printf '%s' {shlex.quote(f'  Status: {status}')}; exit 0 ;;\n"
+            for name, status in servers.items()
+        )
         script = folder / "claude"
-        script.write_text(f"#!/bin/sh\nprintf '%s' {json.dumps(output)}\nexit {exit_code}\n")
+        script.write_text(f'#!/bin/sh\ncase "$3" in\n{cases}  *) echo "No MCP server named $3"; exit 1 ;;\nesac\n')
         script.chmod(0o755)
     return folder
 

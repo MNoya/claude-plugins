@@ -1,0 +1,9 @@
+#!/bin/sh
+dir="$(cd "$(dirname "$0")/.." && pwd -P)"
+for py in python3 python py; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    exec "$py" -I "$dir/launch.py" "$@"
+  fi
+done
+echo "trello-extras needs Python 3.11 or newer as python3, python or py on PATH" >&2
+exit 127

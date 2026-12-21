@@ -20,12 +20,13 @@ claude plugin install trello-extras@mnoya --scope user
 
 It works next to Atlassian's official Trello connector. Add it one of two ways, not both, or every session gets two sets of Trello tools:
 
-- **The claude.ai connector**, recommended: connect Trello under Connectors in claude.ai's settings. It works everywhere you use Claude, chat on your phone included.
-- **A Claude Code server**, for Claude Code only: add it, then sign in to it through `/mcp`:
+- **As a Claude Code server**: add it, then sign in to it through `/mcp`:
 
   ```bash
   claude mcp add --transport http --scope user trello-official https://mcp.trello.com/v1
   ```
+
+- **As the claude.ai connector**: connect Trello under Connectors in claude.ai's settings. It also works in Claude chat, on your phone included.
 
 Start a new Claude Code session so `trello-extras` is on the Bash tool's PATH, then ask Claude to sign you in. It runs:
 

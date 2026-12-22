@@ -46,6 +46,18 @@ It checks the Python version, the sign-in, every allowed board, the upload folde
 
 Claude Code asks before it first runs the skill or the command; answer "don't ask again" once. Auto mode decides without asking.
 
+### Update
+
+```bash
+claude plugin marketplace update mnoya
+```
+
+```bash
+claude plugin update trello-extras@mnoya
+```
+
+Then start a new Claude Code session. The sign-in and the settings stay as they were.
+
 ### The team's app key
 
 A Trello app key names the app on the Allow page and is shared by everyone who signs in through it. Trello treats it as public, since it shows in the Allow page's address, but Atlassian's developer terms forbid putting it in open-source projects, so keep it in your team's private repository or docs, never in a public one. To make one:

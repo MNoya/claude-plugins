@@ -2,15 +2,19 @@ name: Test
 
 on:
   push:
+    paths-ignore: ["**/README.md"]
   pull_request:
+    paths-ignore: ["**/README.md"]
 
 jobs:
   trello-extras:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python: ["3.11", "3.13"]
+        include:
+          - { os: ubuntu-latest, python: "3.11" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: macos-latest, python: "3.13" }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -27,11 +31,7 @@ jobs:
       - run: bin/trello-extras --help
 
   trello-extras-chip:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

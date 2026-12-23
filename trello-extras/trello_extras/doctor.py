@@ -75,7 +75,7 @@ def _file_roots_check() -> dict:
     claude_images = (
         f"images Claude Code saved in {settings.claude_projects_dir()}/<project>/<session>/tool-results, "
         f"{settings.temp_dir()}/claude-<id>/<project>/<session>/images and "
-        f"{settings.temp_dir()}/claude-<id>/s/<id>/scratchpad"
+        f"{settings.temp_dir()}/claude-<id>/s/<id>/scratchpad, where markdown files count too"
     )
     fix = f'List the folders to upload from under "file_roots" in {settings.config_path()}'
     try:

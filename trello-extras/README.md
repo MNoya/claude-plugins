@@ -95,10 +95,10 @@ Images Claude Code saved during a session are always accepted, so Claude can att
 
 - a browser tool's screenshot, saved in `~/.claude/projects/<project>/<session>/tool-results/`, or under `CLAUDE_CONFIG_DIR` when that's set
 - an image pasted into the conversation, saved in `<temp folder>/claude-<id>/<project>/<session>/images/`
-- a screenshot or crop Claude saved in its scratchpad, `<temp folder>/claude-<id>/s/<id>/scratchpad/`
+- a screenshot or crop Claude saved in its scratchpad, `<temp folder>/claude-<id>/s/<id>/scratchpad/`. A markdown file Claude wrote there is accepted too
 
-The `claude-<id>` folder must be yours and closed to other users. Only png, jpg, gif and webp files count, and hidden files are refused; nothing else in those folders can be uploaded.
-- `file_types`: default `["png", "jpg", "jpeg", "gif", "pdf"]`
+The `claude-<id>` folder must be yours and closed to other users. Only png, jpg, gif and webp files count, plus md in the scratchpad, and hidden files are refused; nothing else in those folders can be uploaded.
+- `file_types`: default `["png", "jpg", "jpeg", "gif", "pdf", "md"]`
 - `max_mb`: default 10, the Free plan's limit per file
 
 These settings come only from this file; no environment variable overrides them.
@@ -131,7 +131,7 @@ CARD can be a card URL, short link, id or the id the official connector returns.
 - The token lives in `~/.config/trello-extras/credentials.json`, readable only by you; a credentials file others can read is refused. It never reads another tool's credentials. `TRELLO_EXTRAS_KEY` and `TRELLO_EXTRAS_TOKEN` in the environment take precedence, for CI.
 - `login` accepts a token only from its own callback page: the browser must post it from `http://127.0.0.1:<port>` with a one-time value only that page holds, and only the first answer counts. It prints who signed in, so a wrong account shows at once. The link it prints carries the app key, which isn't a secret.
 - Reads and changes only cards on the boards in your config, checked on every call; a Trello token itself reaches all your boards.
-- Uploads only from your listed folders, plus the images Claude Code saved in its `tool-results`, pasted-image and scratchpad folders, only the listed file types, under the size limit. Symlinks and `..` can't escape the folders and hidden files are refused, so a misled agent can't upload your keys.
+- Uploads only from your listed folders, plus the images Claude Code saved in its `tool-results`, pasted-image and scratchpad folders and the markdown files in its scratchpad, only the listed file types, under the size limit. Symlinks and `..` can't escape the folders and hidden files are refused, so a misled agent can't upload your keys.
 - The only deletes are one checklist item or one comment at a time, by id, on a card of an allowed board.
 - Downloads go only into a folder you name, never into a hidden folder and never over an existing file; the file is created readable only by you.
 - No background process: each command runs for the second it takes and exits. Python standard library only; needs Python 3.11 or newer.

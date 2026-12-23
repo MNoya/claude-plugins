@@ -232,6 +232,7 @@ class TrelloExtrasTest(unittest.TestCase):
         cls.root.mkdir()
         (cls.root / "photo.png").write_bytes(b"\x89PNG")
         (cls.root / "notes.sh").write_text("echo hi")
+        (cls.root / "brief.md").write_text("# Brief")
         (cls.root / "big.png").write_bytes(b"0" * (2 * 1024 * 1024))
         (cls.root / ".hidden").mkdir()
         (cls.root / ".hidden" / "x.png").write_bytes(b"x")
@@ -243,6 +244,7 @@ class TrelloExtrasTest(unittest.TestCase):
         cls.tool_results.mkdir(parents=True)
         (cls.tool_results / "mcp-chrome-devtools-blob-1-abc.png").write_bytes(b"\x89PNG")
         (cls.tool_results / "bash-output.txt").write_text("token=abc")
+        (cls.tool_results / "fetched-page.md").write_text("token=abc")
         (cls.tool_results / "nested").mkdir()
         (cls.tool_results / "nested" / "deeper.png").write_bytes(b"\x89PNG")
         (cls.tool_results.parent / "beside.png").write_bytes(b"\x89PNG")
@@ -258,12 +260,15 @@ class TrelloExtrasTest(unittest.TestCase):
         (cls.scratchpad / "menu-crop.png").write_bytes(b"\x89PNG")
         (cls.scratchpad / "crops" / "menu.png").write_bytes(b"\x89PNG")
         (cls.scratchpad / "notes.txt").write_text("token=abc")
+        (cls.scratchpad / "brief.md").write_text("# Brief")
         (cls.scratchpad.parent / "beside.png").write_bytes(b"\x89PNG")
         (cls.scratchpad / ".cache").mkdir()
         (cls.scratchpad / ".cache" / "hidden.png").write_bytes(b"\x89PNG")
+        (cls.scratchpad / ".cache" / "hidden.md").write_text("token=abc")
         shared_scratchpad = cls.system_temp / "claude-shared" / "s" / "8675309" / "scratchpad"
         shared_scratchpad.mkdir(parents=True)
         (shared_scratchpad / "planted.png").write_bytes(b"\x89PNG")
+        (shared_scratchpad / "planted.md").write_text("# Planted")
         shared = cls.system_temp / "claude-shared" / "-home-tester-repo" / "session-1" / "images"
         shared.mkdir(parents=True)
         (cls.system_temp / "claude-shared").chmod(0o777)
@@ -422,6 +427,8 @@ class TrelloExtrasTest(unittest.TestCase):
                 "shown": "menu-crop.png",
             },
             {"path": screenshot, "name": "a/b: c", "file_name": "a-b- c.png", "shown": "a/b: c"},
+            {"path": self.root / "brief.md", "name": None, "file_name": "brief.md", "shown": "brief.md"},
+            {"path": self.scratchpad / "brief.md", "name": "Fix", "file_name": "Fix.md", "shown": "Fix"},
         ]
         for case in cases:
             with self.subTest(name=case["name"], path=case["path"].name):
@@ -470,23 +477,30 @@ class TrelloExtrasTest(unittest.TestCase):
         self.assertIn("not allowed", self.err("attach-file", FOREIGN_CARD, str(self.root / "photo.png")))
         self.assertEqual(self.posts(), [], "nothing may be uploaded")
 
-    def test_attach_file_takes_images_claude_code_saved(self):
+    def test_attach_file_takes_what_claude_code_saved(self):
         boards_only = self.write_config("screenshots-boards-only.json", boards=["Bo4rdAbc"])
         env = dict(self.env, TRELLO_EXTRAS_CONFIG=str(boards_only))
         cases = [
             {"path": self.tool_results / "mcp-chrome-devtools-blob-1-abc.png", "refusal": None},
             {"path": self.tool_results / "bash-output.txt", "refusal": "No upload folders"},
+            {"path": self.tool_results / "fetched-page.md", "refusal": "No upload folders"},
             {"path": self.tool_results / "nested" / "deeper.png", "refusal": "No upload folders"},
             {"path": self.tool_results.parent / "beside.png", "refusal": "No upload folders"},
             {"path": self.pasted / "2.png", "refusal": None},
             {"path": self.pasted.parent / "tasks" / "output.png", "refusal": "No upload folders"},
             {"path": self.scratchpad / "menu-crop.png", "refusal": None},
             {"path": self.scratchpad / "crops" / "menu.png", "refusal": None},
+            {"path": self.scratchpad / "brief.md", "refusal": None},
             {"path": self.scratchpad / "notes.txt", "refusal": "No upload folders"},
             {"path": self.scratchpad / ".cache" / "hidden.png", "refusal": "No upload folders"},
+            {"path": self.scratchpad / ".cache" / "hidden.md", "refusal": "No upload folders"},
             {"path": self.scratchpad.parent / "beside.png", "refusal": "No upload folders"},
             {
                 "path": self.system_temp / "claude-shared" / "s" / "8675309" / "scratchpad" / "planted.png",
+                "refusal": "No upload folders",
+            },
+            {
+                "path": self.system_temp / "claude-shared" / "s" / "8675309" / "scratchpad" / "planted.md",
                 "refusal": "No upload folders",
             },
             {
@@ -643,6 +657,7 @@ class TrelloExtrasTest(unittest.TestCase):
         env = dict(self.env, TRELLO_EXTRAS_CONFIG=str(cfg))
         self.ok("attach-file", CARD, str(self.root / "big.png"), env=env)
         self.assertIn("file types", self.err("attach-file", CARD, str(self.root / "notes.sh"), env=env))
+        self.assertIn("file types", self.err("attach-file", CARD, str(self.root / "brief.md"), env=env))
 
     def test_bad_ids_never_reach_trello(self):
         self.assertIn("valid Trello card", self.err("add-member", "../members/me", "me"))

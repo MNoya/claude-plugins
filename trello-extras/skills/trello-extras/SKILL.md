@@ -19,7 +19,7 @@ Run `trello-extras` (on PATH). It prints JSON, or an error that says what to fix
 - `trello-extras card CARD` reads a card with its list, labels and attachments
 - `trello-extras doctor` checks the install when a command fails for a reason other than a refusal
 
-To attach a screenshot you took in this session or an image the user pasted, pass the path from its `[Image: source: …]` line as PATH: Claude Code saves those images and trello-extras accepts them, so don't take it again or move it. A screenshot or crop you saved yourself is accepted only inside your scratchpad.
+To attach a screenshot you took in this session or an image the user pasted, pass the path from its `[Image: source: …]` line as PATH: Claude Code saves those images and trello-extras accepts them, so don't take it again or move it. A screenshot or crop you saved yourself is accepted only inside your scratchpad, and so is a markdown file you wrote, like a brief too long for the description.
 
 CARD: a card URL, short link, id, or the Trello connector's card id. PATH and FOLDER: absolute; download into a scratch folder, never over an existing file. MEMBER: username, member id, or `me`. ITEM, COMMENT and ATTACHMENT: ids from the Trello connector's card, comment and attachment lists.
 

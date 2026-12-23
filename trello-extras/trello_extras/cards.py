@@ -12,6 +12,7 @@ from trello_extras.errors import ToolError
 from trello_extras.trello import Trello, parse_plain_id
 
 CLAUDE_IMAGE_TYPES = {"png", "jpg", "jpeg", "gif", "webp"}
+SCRATCHPAD_FILE_TYPES = CLAUDE_IMAGE_TYPES | {"md"}
 
 
 def attach_file(trello: Trello, card: str, path: str, name: str | None = None, set_cover: bool = False) -> dict:
@@ -253,8 +254,8 @@ def _uploadable_file(path: str) -> Path:
         raise ToolError("Give the file's absolute path")
     real = given.resolve()
     file_type = real.suffix.lower().lstrip(".")
-    if _is_claude_image(real):
-        allowed_types = CLAUDE_IMAGE_TYPES
+    if _is_claude_file(real):
+        allowed_types = SCRATCHPAD_FILE_TYPES
     else:
         _check_upload_folder(real)
         allowed_types = settings.file_types()
@@ -284,10 +285,11 @@ def _has_generated_name(real: Path) -> bool:
     return _is_tool_result_image(real) or _is_pasted_image(real)
 
 
-def _is_claude_image(real: Path) -> bool:
-    if real.suffix.lower().lstrip(".") not in CLAUDE_IMAGE_TYPES:
-        return False
-    return _is_tool_result_image(real) or _is_pasted_image(real) or _is_scratchpad_image(real)
+def _is_claude_file(real: Path) -> bool:
+    file_type = real.suffix.lower().lstrip(".")
+    if _is_in_scratchpad(real):
+        return file_type in SCRATCHPAD_FILE_TYPES
+    return file_type in CLAUDE_IMAGE_TYPES and _has_generated_name(real)
 
 
 def _is_tool_result_image(real: Path) -> bool:
@@ -307,7 +309,7 @@ def _is_pasted_image(real: Path) -> bool:
     return is_paste_layout and _is_private_folder(temp / parts[0])
 
 
-def _is_scratchpad_image(real: Path) -> bool:
+def _is_in_scratchpad(real: Path) -> bool:
     temp = settings.temp_dir()
     if not real.is_relative_to(temp):
         return False
@@ -330,7 +332,7 @@ def _check_upload_folder(real: Path) -> None:
         raise ToolError(
             f"That file is outside the folders trello-extras may upload from ({', '.join(str(root) for root in roots)})"
             ", and isn't an image Claude Code saved. For a screenshot, attach the path in its [Image: source: ...] line, "
-            "or save it in your scratchpad"
+            "or save it in your scratchpad. A markdown file you wrote can go there too"
         )
     if any(part.startswith(".") for part in real.parts[1:]):
         raise ToolError("Hidden files and folders can't be uploaded")

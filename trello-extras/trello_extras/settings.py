@@ -12,7 +12,7 @@ from trello_extras.errors import ToolError
 API_BASE = "https://api.trello.com/1"
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = Path.home() / ".config" / "trello-extras"
-DEFAULT_FILE_TYPES = ["png", "jpg", "jpeg", "gif", "pdf"]
+DEFAULT_FILE_TYPES = ["png", "jpg", "jpeg", "gif", "pdf", "md"]
 
 
 def version() -> str:

@@ -275,7 +275,13 @@ def _upload_file_name(real: Path, name: str | None) -> str:
     if name:
         readable = re.sub(r'[\\/:*?"<>|\r\n]+', "-", name).strip(" .-") or "attachment"
         return readable if readable.lower().endswith(extension) else readable + extension
-    return "screenshot" + extension if _is_claude_image(real) else real.name
+    if _has_generated_name(real):
+        raise ToolError("This file has a generated name. Pass --name with a few words saying what it shows")
+    return real.name
+
+
+def _has_generated_name(real: Path) -> bool:
+    return _is_tool_result_image(real) or _is_pasted_image(real)
 
 
 def _is_claude_image(real: Path) -> bool:

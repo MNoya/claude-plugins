@@ -1,6 +1,6 @@
 {
   "name": "trello-extras",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "What the official Trello connector can't do: upload and download files, attach links, assign card members, re-sort cards, delete comments and checklist items, restore archived cards. Shows the session's Trello card under the prompt.",
   "license": "MIT",
   "network": {

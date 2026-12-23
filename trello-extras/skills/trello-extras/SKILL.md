@@ -6,7 +6,7 @@ allowed-tools: Bash(trello-extras *)
 
 Run `trello-extras` (on PATH). It prints JSON, or an error that says what to fix.
 
-- `trello-extras attach-file CARD PATH [--name NAME] [--cover]`
+- `trello-extras attach-file CARD PATH [--name NAME] [--cover]`: NAME says what the file shows, like "Existing Advisor email", and is required for a browser screenshot or a pasted image
 - `trello-extras attach-link CARD URL [--name NAME]`
 - `trello-extras download-attachment CARD ATTACHMENT FOLDER`
 - `trello-extras add-member CARD MEMBER`

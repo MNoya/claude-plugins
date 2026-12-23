@@ -113,7 +113,7 @@ These settings come only from this file; no environment variable overrides them.
 | `whoami` | Shows who it's signed in as |
 | `card CARD` | Reads a card with its list, labels, description and attachments |
 | `card-moves BOARD --since DATE --before DATE` | Lists cards moved between lists in that window |
-| `attach-file CARD PATH [--name N] [--cover]` | Uploads the file as an attachment, optionally the card's cover |
+| `attach-file CARD PATH [--name N] [--cover]` | Uploads the file as an attachment, optionally the card's cover. It keeps its file name unless `--name` is given, which a browser screenshot or a pasted image requires |
 | `attach-link CARD URL [--name N]` | Adds a link attachment |
 | `download-attachment CARD ATTACHMENT FOLDER` | Saves an uploaded file into FOLDER, never over an existing file; for a link attachment it returns the link |
 | `add-member CARD MEMBER` / `remove-member CARD MEMBER` | Assigns or unassigns a username, member id or `me` |

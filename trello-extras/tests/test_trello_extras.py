@@ -415,7 +415,12 @@ class TrelloExtrasTest(unittest.TestCase):
                 "shown": "Tasks list",
             },
             {"path": self.root / "photo.png", "name": "Tasks.PNG", "file_name": "Tasks.PNG", "shown": "Tasks.PNG"},
-            {"path": screenshot, "name": None, "file_name": "screenshot.png", "shown": "screenshot.png"},
+            {
+                "path": self.scratchpad / "menu-crop.png",
+                "name": None,
+                "file_name": "menu-crop.png",
+                "shown": "menu-crop.png",
+            },
             {"path": screenshot, "name": "a/b: c", "file_name": "a-b- c.png", "shown": "a/b: c"},
         ]
         for case in cases:
@@ -428,6 +433,16 @@ class TrelloExtrasTest(unittest.TestCase):
                 body = self.posts()[0]["body"]
                 self.assertIn(f'filename="{case["file_name"]}"'.encode(), body)
                 self.assertIn(f'name="name"\r\n\r\n{case["shown"]}\r\n'.encode(), body)
+
+    def test_attach_file_asks_for_a_name_when_the_file_has_a_generated_one(self):
+        for path in (self.tool_results / "mcp-chrome-devtools-blob-1-abc.png", self.pasted / "2.png"):
+            with self.subTest(path=path.name):
+                FakeTrello.calls.clear()
+
+                error = self.err("attach-file", CARD, str(path))
+
+                self.assertIn("Pass --name", error)
+                self.assertEqual(self.posts(), [])
 
     def test_attach_file_relative_path_from_cwd(self):
         p = subprocess.run(
@@ -488,11 +503,11 @@ class TrelloExtrasTest(unittest.TestCase):
             with self.subTest(path=str(case["path"].relative_to(self.tmpdir))):
                 FakeTrello.calls.clear()
 
-                code, out, err = self.cli("attach-file", CARD, str(case["path"]), env=env)
+                code, out, err = self.cli("attach-file", CARD, str(case["path"]), "--name", "Tasks menu", env=env)
 
                 if case["refusal"] is None:
                     self.assertEqual(code, 0, err)
-                    self.assertEqual(json.loads(out)["name"], "screenshot.png")
+                    self.assertEqual(json.loads(out)["name"], "Tasks menu")
                 else:
                     self.assertIn(case["refusal"], err)
                     self.assertEqual(self.posts(), [])

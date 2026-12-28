@@ -72,10 +72,11 @@ def _boards_check(trello: Trello) -> dict:
 
 
 def _file_roots_check() -> dict:
+    temps = " or ".join(str(folder) for folder in settings.temp_dirs())
     claude_images = (
         f"images Claude Code saved in {settings.claude_projects_dir()}/<project>/<session>/tool-results, "
-        f"{settings.temp_dir()}/claude-<id>/<project>/<session>/images and "
-        f"{settings.temp_dir()}/claude-<id>/s/<id>/scratchpad, where markdown files count too"
+        f"and in claude-<id>/<project>/<session>/images and claude-<id>/s/<id>/scratchpad under {temps}, "
+        "where markdown files count too"
     )
     fix = f'List the folders to upload from under "file_roots" in {settings.config_path()}'
     try:

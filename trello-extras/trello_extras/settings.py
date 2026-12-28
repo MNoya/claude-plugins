@@ -136,8 +136,14 @@ def claude_projects_dir() -> Path:
     return Path(config_dir).expanduser().resolve() / "projects"
 
 
-def temp_dir() -> Path:
-    return Path(tempfile.gettempdir()).resolve()
+def temp_dirs() -> list[Path]:
+    folders = [Path(tempfile.gettempdir()).resolve()]
+    claude_temp = os.environ.get("CLAUDE_CODE_TMPDIR")
+    if claude_temp:
+        folder = Path(claude_temp).expanduser().resolve()
+        if folder not in folders:
+            folders.append(folder)
+    return folders
 
 
 def file_types() -> set[str]:

@@ -97,7 +97,7 @@ Images Claude Code saved during a session are always accepted, so Claude can att
 - an image pasted into the conversation, saved in `<temp folder>/claude-<id>/<project>/<session>/images/`
 - a screenshot or crop Claude saved in its scratchpad, `<temp folder>/claude-<id>/s/<id>/scratchpad/`. A markdown file Claude wrote there is accepted too
 
-The `claude-<id>` folder must be yours and closed to other users. Only png, jpg, gif and webp files count, plus md in the scratchpad, and hidden files are refused; nothing else in those folders can be uploaded.
+`<temp folder>` is the system's temp folder, plus `CLAUDE_CODE_TMPDIR` when that's set. The `claude-<id>` folder must be yours and closed to other users. Only png, jpg, gif and webp files count, plus md in the scratchpad, and hidden files are refused; nothing else in those folders can be uploaded.
 - `file_types`: default `["png", "jpg", "jpeg", "gif", "pdf", "md"]`
 - `max_mb`: default 10, the Free plan's limit per file
 

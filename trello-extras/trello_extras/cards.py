@@ -4,6 +4,7 @@ import os
 import re
 import urllib.parse
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -301,22 +302,29 @@ def _is_tool_result_image(real: Path) -> bool:
 
 
 def _is_pasted_image(real: Path) -> bool:
-    temp = settings.temp_dir()
-    if not real.is_relative_to(temp):
-        return False
-    parts = real.relative_to(temp).parts
-    is_paste_layout = len(parts) == 5 and parts[0].startswith("claude") and parts[3] == "images"
-    return is_paste_layout and _is_private_folder(temp / parts[0])
+    return _is_in_claude_temp(real, _is_paste_layout)
 
 
 def _is_in_scratchpad(real: Path) -> bool:
-    temp = settings.temp_dir()
-    if not real.is_relative_to(temp):
-        return False
-    parts = real.relative_to(temp).parts
-    is_scratchpad_layout = len(parts) >= 5 and parts[0].startswith("claude") and parts[1:4:2] == ("s", "scratchpad")
+    return _is_in_claude_temp(real, _is_scratchpad_layout)
+
+
+def _is_in_claude_temp(real: Path, is_layout: Callable[[tuple[str, ...]], bool]) -> bool:
+    for temp in settings.temp_dirs():
+        if real.is_relative_to(temp):
+            parts = real.relative_to(temp).parts
+            if is_layout(parts) and _is_private_folder(temp / parts[0]):
+                return True
+    return False
+
+
+def _is_paste_layout(parts: tuple[str, ...]) -> bool:
+    return len(parts) == 5 and parts[0].startswith("claude") and parts[3] == "images"
+
+
+def _is_scratchpad_layout(parts: tuple[str, ...]) -> bool:
     is_hidden = any(part.startswith(".") for part in parts)
-    return is_scratchpad_layout and not is_hidden and _is_private_folder(temp / parts[0])
+    return len(parts) >= 5 and parts[0].startswith("claude") and parts[1:4:2] == ("s", "scratchpad") and not is_hidden
 
 
 def _is_private_folder(folder: Path) -> bool:

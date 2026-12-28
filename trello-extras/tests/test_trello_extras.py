@@ -269,6 +269,17 @@ class TrelloExtrasTest(unittest.TestCase):
         shared_scratchpad.mkdir(parents=True)
         (shared_scratchpad / "planted.png").write_bytes(b"\x89PNG")
         (shared_scratchpad / "planted.md").write_text("# Planted")
+        cls.claude_temp = tmp / "claude-temp"
+        for folder in ("claude-1234", "claude-shared"):
+            moved_scratchpad = cls.claude_temp / folder / "s" / "8675309" / "scratchpad"
+            moved_scratchpad.mkdir(parents=True)
+            (moved_scratchpad / "crop.png").write_bytes(b"\x89PNG")
+            (moved_scratchpad / "notes.txt").write_text("token=abc")
+        (cls.claude_temp / "claude-1234").chmod(0o700)
+        (cls.claude_temp / "claude-shared").chmod(0o777)
+        moved_paste = cls.claude_temp / "claude-1234" / "-home-tester-repo" / "session-1" / "images"
+        moved_paste.mkdir(parents=True)
+        (moved_paste / "3.png").write_bytes(b"\x89PNG")
         shared = cls.system_temp / "claude-shared" / "-home-tester-repo" / "session-1" / "images"
         shared.mkdir(parents=True)
         (cls.system_temp / "claude-shared").chmod(0o777)
@@ -284,6 +295,7 @@ class TrelloExtrasTest(unittest.TestCase):
             HOME=str(tmp),
             CLAUDE_CONFIG_DIR=str(cls.claude_dir),
             TMPDIR=str(cls.system_temp),
+            CLAUDE_CODE_TMPDIR=str(cls.claude_temp),
         )
         for k in (
             "TRELLO_EXTRAS_KEY",
@@ -495,6 +507,19 @@ class TrelloExtrasTest(unittest.TestCase):
             {"path": self.scratchpad / ".cache" / "hidden.png", "refusal": "No upload folders"},
             {"path": self.scratchpad / ".cache" / "hidden.md", "refusal": "No upload folders"},
             {"path": self.scratchpad.parent / "beside.png", "refusal": "No upload folders"},
+            {"path": self.claude_temp / "claude-1234" / "s" / "8675309" / "scratchpad" / "crop.png", "refusal": None},
+            {
+                "path": self.claude_temp / "claude-1234" / "-home-tester-repo" / "session-1" / "images" / "3.png",
+                "refusal": None,
+            },
+            {
+                "path": self.claude_temp / "claude-1234" / "s" / "8675309" / "scratchpad" / "notes.txt",
+                "refusal": "No upload folders",
+            },
+            {
+                "path": self.claude_temp / "claude-shared" / "s" / "8675309" / "scratchpad" / "crop.png",
+                "refusal": "No upload folders",
+            },
             {
                 "path": self.system_temp / "claude-shared" / "s" / "8675309" / "scratchpad" / "planted.png",
                 "refusal": "No upload folders",
